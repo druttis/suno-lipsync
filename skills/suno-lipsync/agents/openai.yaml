@@ -1,0 +1,4 @@
+interface:
+  display_name: "Suno Lip Sync"
+  short_description: "Skapa munrörelser för sång och kör med Rhubarb"
+  default_prompt: "Använd $suno-lipsync för att skapa munrörelser för den här låten."
