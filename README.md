@@ -1,49 +1,80 @@
-# Suno Lip Sync för Codex
+# Suno Lip Sync for Codex
 
-Skapa en Rhubarb JSON-fil per sångspår direkt från en Suno-export. Analysen körs lokalt med FFmpeg och Rhubarb. Du behöver inget Java-projekt.
+Generate a Rhubarb JSON file for each vocal track in a Suno export. Each file tells your animation which mouth shape to show and when. FFmpeg and Rhubarb process the audio locally. You can also [run the script without Codex](#run-without-codex).
 
-## Installera för alla dina projekt
+## Install the tools
 
-1. Installera [Python 3.10 eller senare](https://www.python.org/downloads/) och [FFmpeg](https://ffmpeg.org/download.html). På Windows kan du använda `winget install Gyan.FFmpeg`.
-2. [Hämta Rhubarb Lip Sync 1.14.0](https://github.com/DanielSWolf/rhubarb-lip-sync/releases/tag/v1.14.0) för ditt operativsystem. Packa upp hela arkivet och behåll mappen `res` bredvid programmet.
-3. Lägg katalogerna med programmen i PATH. Alternativt kan du ange fullständiga sökvägar i miljövariablerna RHUBARB och FFMPEG. Exempel för Windows PowerShell, anpassa sökvägen först.
+1. Install [Python 3.10 or later](https://www.python.org/downloads/) and [FFmpeg](https://ffmpeg.org/download.html). On Windows, you can install FFmpeg with `winget install Gyan.FFmpeg`.
+2. Download [Rhubarb Lip Sync 1.14.0](https://github.com/DanielSWolf/rhubarb-lip-sync/releases/tag/v1.14.0) for your operating system. Extract the entire archive and keep the `res` folder next to the executable.
+3. Make sure Python is on your `PATH`. For FFmpeg and Rhubarb, add their directories to `PATH` or set the `FFMPEG` and `RHUBARB` environment variables to the full paths of the executables.
+
+   For example, in Windows PowerShell, adjust these paths to match your installation before running the commands.
 
    ```powershell
    [Environment]::SetEnvironmentVariable("RHUBARB", "C:\Tools\Rhubarb\rhubarb.exe", "User")
+   [Environment]::SetEnvironmentVariable("FFMPEG", "C:\Tools\ffmpeg\bin\ffmpeg.exe", "User")
    ```
 
-4. Be Codex installera skillen med följande instruktion.
+Open a new terminal after changing environment variables. No additional Python packages or Java project are required.
 
-   > Använd $skill-installer för att installera https://github.com/druttis/suno-lipsync/tree/main/skills/suno-lipsync i min personliga Codex-katalog.
+## Install the skill for all your Codex projects
 
-   Du kan också [ladda ner ZIP](https://github.com/druttis/suno-lipsync/archive/refs/heads/main.zip), packa upp och kopiera hela undermappen `skills/suno-lipsync` till `~/.codex/skills/suno-lipsync`. På Windows ska filen då ligga i `%USERPROFILE%\.codex\skills\suno-lipsync\SKILL.md`. Om du har satt CODEX_HOME använder du dess skills-katalog.
-5. Starta om Codex så att nya miljövariabler och skillen läses in.
+Ask Codex to install the skill with this prompt.
 
-## Användning
+> Use $skill-installer to install https://github.com/druttis/suno-lipsync/tree/main/skills/suno-lipsync in my personal Codex skills directory.
 
-Lägg en låt per mapp. Behåll gärna originalmixen tillsammans med stems.zip. Du kan också använda uppackade spår eller en enskild ljudfil. lyrics.txt och styles.txt är valfria och används inte i analysen.
+To install manually, [download the ZIP](https://github.com/druttis/suno-lipsync/archive/refs/heads/main.zip), extract it, and copy the entire `skills/suno-lipsync` folder to `~/.codex/skills/suno-lipsync`. On Windows, check that `%USERPROFILE%\.codex\skills\suno-lipsync\SKILL.md` exists. If you set `CODEX_HOME`, use the `skills` directory under that location.
+
+Restart Codex to load the skill and any new environment variables.
+
+## Generate lip sync for a song
+
+Keep one song per folder. You can leave the individual tracks (stems) inside a ZIP archive alongside the full mix.
 
 ```text
-Min låt/
-  Min låt.mp3
+My Song/
+  My Song.mp3
   stems.zip
     01 Vocals.mp3
     02 Backing Vocals.mp3
 ```
 
-> Jag behöver munrörelser för låten i mappen Min låt.
+You can also provide extracted tracks, a ZIP archive, or a single audio file. The script ignores `lyrics.txt` and `styles.txt`. Use isolated vocals when possible because instruments in a full mix can trigger extra mouth movements.
 
-Om det finns flera sångspår frågar Codex vilka du vill använda. Välj båda för att få separata JSON-filer i låtens undermapp `lipsync/`. Befintliga filer skrivs aldrig över.
+Ask Codex in your own words, for example:
 
-Varje post i `mouthCues` har start och slut i sekunder samt en munposition. Tiden räknas från spårets början, inklusive inledande tystnad. Använd spår med samma startpunkt som mixen. För ZIP-spår anger `metadata.soundFile` arkivnamn och intern sökväg, exempelvis `stems.zip!/01 Vocals.mp3`. Kontrollera synken vid långa toner och överlappande röster.
+> Generate lip sync for the song in the "My Song" folder.
 
-## Testa utan Codex
+If several vocal tracks are available and you haven't specified which to use, Codex asks you to choose. Select both to animate the lead and backing singers separately.
 
-Kör från repots rot. Första kommandot listar spåren. Byt ut numren i det andra mot de du vill analysera.
+## Find and use the results
 
-```sh
-python skills/suno-lipsync/scripts/lipsync.py "Min låt"
-python skills/suno-lipsync/scripts/lipsync.py "Min låt" --tracks 2 3
+The script creates a `lipsync/` folder inside the input folder or next to the input file. For the example above, selecting both vocal tracks produces two files.
+
+```text
+My Song/lipsync/
+  02-01 Vocals.json
+  03-02 Backing Vocals.json
 ```
 
-Använd python3 om det är namnet på din Python-installation. Inga extra Python-paket behövs. Testat i Windows med en simulerad export.
+The first number is the script's track number. The rest comes from the original filename. Existing files are never overwritten.
+
+- Each entry in `mouthCues` gives the `start` and `end` times in seconds and a mouth shape in `value`. A value of `X` means rest. If the script reports `REST ONLY`, it detected no active mouth shapes.
+- Timing starts at the beginning of each track, including any leading silence. To sync with the full mix, export all tracks from the same starting point. Check sustained notes and overlapping voices for timing issues.
+- For tracks inside a ZIP archive, `metadata.soundFile` identifies the archive and the path inside it, such as `stems.zip!/01 Vocals.mp3`.
+
+## Run without Codex
+
+From the repository root, list the available tracks. Replace `"My Song"` with the path to your folder or file. Use `python3` if that's the command for Python on your system.
+
+```sh
+python skills/suno-lipsync/scripts/lipsync.py "My Song"
+```
+
+Use the numbers from the listing, including when you provide a single file. In the example above, track 1 is the full mix and tracks 2 and 3 are the vocals.
+
+```sh
+python skills/suno-lipsync/scripts/lipsync.py "My Song" --tracks 2 3
+```
+
+To repeat the analysis and keep earlier results, append `--output "My Song/lipsync-v2"` to the command.
